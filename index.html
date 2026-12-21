@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finanças da casa</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --tx:#1b1f24; --mut:#6b7280; --bd:#e3e6ea; --neg:#c62828; --pos:#127a4d; --ac:#2f6fed; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14171b; --card:#1d2127; --tx:#e8eaed; --mut:#9aa1ab; --bd:#2c323a; --neg:#ff7b72; --pos:#4cc38a; --ac:#6c9bff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--tx); }
+  header { padding:20px 20px 0; max-width:1100px; margin:0 auto; }
+  h1 { margin:0 0 12px; font-size:22px; }
+  h2 { font-size:16px; margin:26px 0 10px; }
+  main { max-width:1100px; margin:0 auto; padding:0 20px 40px; }
+  nav { display:flex; gap:6px; border-bottom:1px solid var(--bd); }
+  nav button { background:none; border:0; padding:10px 14px; font:inherit; color:var(--mut); cursor:pointer; border-bottom:2px solid transparent; }
+  nav button.on { color:var(--tx); border-bottom-color:var(--ac); font-weight:600; }
+  .barra { display:flex; align-items:center; gap:10px; margin:16px 0; flex-wrap:wrap; }
+  select, input, button.pri { font:inherit; padding:7px 9px; border:1px solid var(--bd); border-radius:8px; background:var(--card); color:var(--tx); }
+  button.pri { background:var(--ac); color:#fff; border-color:var(--ac); cursor:pointer; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:12px; padding:14px; }
+  .lbl { color:var(--mut); font-size:12.5px; margin-bottom:4px; }
+  .val { font-size:20px; font-weight:650; }
+  .neg { color:var(--neg); } .pos { color:var(--pos); } .mut { color:var(--mut); }
+  .graf { background:var(--card); border:1px solid var(--bd); border-radius:12px; padding:14px; }
+  #grafico svg { display:block; width:100%; height:auto; max-height:340px; }
+  .legenda { display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:10px; font-size:13px; color:var(--mut); }
+  .legenda span { display:inline-flex; align-items:center; gap:6px; }
+  .legenda i { width:12px; height:12px; border-radius:3px; display:inline-block; }
+  .legenda i.linha { height:3px; border-radius:2px; background:currentColor; width:16px; }
+  .tbl { overflow-x:auto; background:var(--card); border:1px solid var(--bd); border-radius:12px; }
+  table { border-collapse:collapse; width:100%; }
+  th, td { padding:8px 12px; text-align:left; border-bottom:1px solid var(--bd); white-space:nowrap; }
+  th { font-size:12.5px; color:var(--mut); font-weight:600; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  tbody tr:last-child td { border-bottom:0; }
+  form { background:var(--card); border:1px solid var(--bd); border-radius:12px; padding:14px; display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; align-items:end; }
+  label { display:flex; flex-direction:column; gap:4px; font-size:12.5px; color:var(--mut); }
+  label.chk { flex-direction:row; align-items:center; gap:6px; }
+  details { grid-column:1/-1; }
+  #meses-box { display:grid; grid-template-columns:repeat(auto-fill,minmax(90px,1fr)); gap:8px; margin-top:8px; }
+  .mini input { width:100%; }
+  .lnk { background:none; border:0; color:var(--neg); cursor:pointer; font:inherit; padding:0; }
+  .aviso { background:var(--card); border:1px dashed var(--bd); border-radius:12px; padding:12px 14px; color:var(--mut); font-size:13.5px; margin-top:16px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titulo">Finanças da casa</h1>
+  <nav>
+    <button id="aba-painel" class="on">Painel</button>
+    <button id="aba-lanc">Lançamentos</button>
+  </nav>
+</header>
+<main>
+  <section id="sec-painel">
+    <div class="barra">
+      <label class="chk">Ver de: <select id="filtro"></select></label>
+    </div>
+    <div class="cards" id="cards"></div>
+
+    <h2>Entradas e gastos por mês</h2>
+    <div class="graf"><div id="grafico"></div></div>
+
+    <h2>Saldo mês a mês</h2>
+    <div class="tbl"><table id="tmensal"></table></div>
+
+    <h2>Dívidas e parcelamentos</h2>
+    <div class="tbl"><table id="tdividas"></table></div>
+    <p class="mut" id="dividas-vazio" hidden>Nenhum cartão ou empréstimo lançado.</p>
+
+    <p class="aviso">Valores com ~ são estimativas. O painel mostra só o ano configurado em config.js. O que ainda falta pagar em dezembro de 2026 não aparece aqui, apenas o que ele joga para janeiro (como a ponte do imposto).</p>
+  </section>
+
+  <section id="sec-lanc" hidden>
+    <h2>Adicionar lançamento</h2>
+    <datalist id="lista-pessoas"></datalist>
+    <datalist id="lista-cats"></datalist>
+    <form id="form">
+      <label>Quem
+        <input name="pessoa" list="lista-pessoas" required placeholder="Silvia, Marido...">
+      </label>
+      <label>Tipo
+        <select name="tipo" id="tipo"><option value="gasto">Gasto</option><option value="entrada">Entrada</option></select>
+      </label>
+      <label id="campo-cat">Categoria
+        <input name="categoria" list="lista-cats" placeholder="Casa, Cartões...">
+      </label>
+      <label>Descrição
+        <input name="descricao" required placeholder="Ex.: Academia">
+      </label>
+      <label>Valor por mês (R$)
+        <input name="valor" type="number" step="0.01" min="0" placeholder="Ex.: 120">
+      </label>
+      <label>Início
+        <input name="inicio" type="month" value="2027-01">
+      </label>
+      <label>Fim (opcional)
+        <input name="fim" type="month">
+      </label>
+      <label class="chk"><input name="estimado" type="checkbox"> Valor estimado</label>
+      <details>
+        <summary>Valor diferente em cada mês (fatura de cartão, por exemplo)</summary>
+        <div id="meses-box"></div>
+      </details>
+      <button class="pri" type="submit">Adicionar</button>
+    </form>
+    <p class="mut" id="msg"></p>
+
+    <h2>Todos os lançamentos</h2>
+    <div class="tbl"><table id="tlanc"></table></div>
+
+    <h2>Guardar no GitHub</h2>
+    <div class="barra">
+      <label class="chk">Baixar o arquivo de: <select id="baixar-pessoa"></select></label>
+      <button class="pri" id="baixar" type="button">Baixar arquivo</button>
+    </div>
+    <p class="aviso">O que você adiciona aqui fica salvo só neste navegador. Para compartilhar, baixe o arquivo da pessoa e suba no repositório, no lugar do arquivo antigo (veja o LEIAME).</p>
+  </section>
+</main>
+
+<script src="config.js"></script>
+<script src="dados-silvia.js"></script>
+<script src="dados-marido.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
